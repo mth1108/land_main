@@ -1,0 +1,538 @@
+@import "tailwindcss";
+
+/* ------------------------------------------------------------------ *
+ *  SEISMIC — a night-shift demining console.
+ *  One dominant colour (abyssal petrol), two sharp accents
+ *  (signal-amber HUD, alarm-coral danger). Every token lives here.
+ * ------------------------------------------------------------------ */
+@theme {
+  --font-display: "Unbounded", ui-sans-serif, sans-serif;
+  --font-mono: "Martian Mono", ui-monospace, monospace;
+
+  /* Petrol substrate — darkest to lifted */
+  --color-abyss: #04100f;
+  --color-deep: #071a18;
+  --color-panel: #0b201e;
+  --color-panel-edge: #143733;
+  --color-hairline: #1c463f;
+
+  /* Closed tile: a raised graphite-teal slab */
+  --color-tile: #17423d;
+  --color-tile-top: #22544c;
+  --color-tile-bottom: #0d2b28;
+
+  /* Opened cell: a recessed well */
+  --color-well: #081b19;
+  --color-well-line: #0f2723;
+
+  /* Ink */
+  --color-ink: #e2f6f0;
+  --color-ink-dim: #7ba79e;
+  --color-ink-faint: #416059;
+
+  /* Accents */
+  --color-amber: #ffc24b;
+  --color-amber-soft: #ffe0a0;
+  --color-amber-deep: #b87d15;
+  --color-coral: #ff4d5f;
+  --color-coral-soft: #ff9098;
+  --color-coral-deep: #7a1420;
+  --color-scan: #2fd8cf;
+
+  /* The digits 1–8 are the game's identity: a heat scale where
+     proximity to danger literally warms from cyan to hot white.
+     Each tuned to hold contrast on the darkest well. */
+  --color-number-1: #35d6d6;
+  --color-number-2: #4fe06a;
+  --color-number-3: #b8f04a;
+  --color-number-4: #ffcf4d;
+  --color-number-5: #ff9a3d;
+  --color-number-6: #ff6d5c;
+  --color-number-7: #ff62b0;
+  --color-number-8: #eef4ff;
+
+  --radius-tile: 5px;
+  --radius-panel: 20px;
+  --radius-pill: 999px;
+
+  --animate-sweep: radar-sweep 14s linear infinite;
+  --animate-pop-in: pop-in 200ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  --animate-flag-plant: flag-plant 260ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  --animate-shockwave: shockwave 620ms cubic-bezier(0.15, 0.6, 0.2, 1) forwards;
+  --animate-blast: blast 500ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-win-flash: win-flash 900ms ease-out both;
+}
+
+/* ------------------------------------------------------------------ *
+ *  Base
+ * ------------------------------------------------------------------ */
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--color-abyss);
+    color: var(--color-ink);
+    font-family: var(--font-mono);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Kill the native context menu affordance feel inside the board. */
+  .board-surface {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ *  Sonar table backdrop — layered depth, never touches the board.
+ * ------------------------------------------------------------------ */
+/* Fixed backdrop: stays put while wide boards scroll horizontally in front. */
+.console-fixed {
+  position: fixed;
+  inset: 0;
+  z-index: -10;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 90% at 50% -10%, #0c2b28 0%, transparent 55%),
+    radial-gradient(90% 70% at 50% 120%, #0a2320 0%, transparent 60%),
+    var(--color-abyss);
+}
+
+/* concentric depth rings + blueprint grid */
+.console-fixed::before {
+  content: "";
+  position: absolute;
+  inset: -20%;
+  z-index: -2;
+  background-image:
+    repeating-radial-gradient(
+      circle at 50% 42%,
+      color-mix(in oklab, var(--color-scan) 12%, transparent) 0 1px,
+      transparent 1px 92px
+    ),
+    linear-gradient(color-mix(in oklab, var(--color-scan) 6%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklab, var(--color-scan) 6%, transparent) 1px, transparent 1px);
+  background-size: auto, 46px 46px, 46px 46px;
+  mask-image: radial-gradient(75% 65% at 50% 42%, #000 0%, transparent 78%);
+  opacity: 0.5;
+}
+
+/* slow radar sweep */
+.console-fixed::after {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  z-index: -1;
+  background: conic-gradient(
+    from 0deg at 50% 45%,
+    transparent 0deg,
+    color-mix(in oklab, var(--color-scan) 22%, transparent) 18deg,
+    transparent 42deg,
+    transparent 360deg
+  );
+  mask-image: radial-gradient(60% 55% at 50% 45%, #000 0%, transparent 75%);
+  animation: var(--animate-sweep);
+  opacity: 0.35;
+}
+
+/* ------------------------------------------------------------------ *
+ *  Panels & chrome
+ * ------------------------------------------------------------------ */
+.panel {
+  background:
+    linear-gradient(180deg, color-mix(in oklab, var(--color-panel) 92%, #fff 3%), var(--color-panel)),
+    var(--color-panel);
+  border: 1px solid var(--color-panel-edge);
+  border-radius: var(--radius-panel);
+  box-shadow:
+    0 1px 0 color-mix(in oklab, var(--color-scan) 10%, transparent) inset,
+    0 24px 60px -30px #000;
+}
+
+/* Segment-tube readout (mine counter / chronometer) */
+.segment {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+  background: linear-gradient(180deg, #050f0e, #02100e);
+  border: 1px solid color-mix(in oklab, var(--color-amber) 20%, var(--color-panel-edge));
+  border-radius: 10px;
+  box-shadow:
+    0 2px 10px -4px #000 inset,
+    0 0 0 1px #0a1f1c inset;
+  position: relative;
+  overflow: hidden;
+}
+.segment::after {
+  /* faint scanline sheen */
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, transparent 0 3px, #0006 3px 4px);
+  pointer-events: none;
+  opacity: 0.35;
+}
+.segment-amber {
+  color: var(--color-amber);
+  text-shadow: 0 0 8px color-mix(in oklab, var(--color-amber) 70%, transparent);
+}
+.segment-coral {
+  color: var(--color-coral);
+  text-shadow: 0 0 8px color-mix(in oklab, var(--color-coral) 70%, transparent);
+}
+.segment-ghost {
+  /* the unlit "88:88" ghost behind live digits */
+  color: color-mix(in oklab, var(--color-amber) 9%, transparent);
+  text-shadow: none;
+}
+
+/* ------------------------------------------------------------------ *
+ *  Board grid + cells
+ * ------------------------------------------------------------------ */
+.board-surface {
+  position: relative;
+  display: grid;
+  gap: 3px;
+  padding: 10px;
+  background: linear-gradient(180deg, #0616140f, #02100e), var(--color-deep);
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 1px var(--color-panel-edge) inset,
+    0 30px 70px -40px #000;
+  touch-action: manipulation;
+}
+
+/* Row wrappers give screen readers role="row" without disturbing the grid. */
+.cell-row {
+  display: contents;
+}
+
+.cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--cell);
+  height: var(--cell);
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: calc(var(--cell) * 0.52);
+  line-height: 1;
+  border: 0;
+  padding: 0;
+  border-radius: var(--radius-tile);
+  color: var(--color-ink);
+  cursor: pointer;
+  outline: none;
+  transition:
+    background-color 70ms linear,
+    box-shadow 70ms linear,
+    transform 70ms ease;
+}
+
+/* Closed: raised slab with a top-lit bevel */
+.cell--closed {
+  background: linear-gradient(160deg, var(--color-tile-top), var(--color-tile) 55%, var(--color-tile-bottom));
+  box-shadow:
+    0 1px 0 color-mix(in oklab, #fff 14%, transparent) inset,
+    -1px -1px 0 color-mix(in oklab, #000 22%, transparent) inset,
+    0 2px 4px -2px #000;
+}
+.cell--closed:hover {
+  background: linear-gradient(160deg, #2b655c, #1c4c45 55%, #123531);
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--color-scan) 45%, transparent) inset,
+    0 1px 0 color-mix(in oklab, #fff 16%, transparent) inset,
+    0 4px 12px -4px #000;
+  z-index: 1;
+}
+.cell--closed:active {
+  transform: translateY(0.5px);
+  box-shadow:
+    0 1px 3px #000 inset,
+    0 0 0 1px color-mix(in oklab, var(--color-scan) 30%, transparent) inset;
+}
+
+/* Opened: recessed well */
+.cell--open {
+  cursor: default;
+  background:
+    radial-gradient(120% 120% at 30% 20%, var(--color-well-line), var(--color-well));
+  box-shadow:
+    0 1px 2px #0009 inset,
+    0 0 0 1px #ffffff05 inset;
+}
+.cell--open.cell--zero {
+  background: linear-gradient(180deg, #061513, var(--color-well));
+}
+
+/* number colour comes from a literal text-number-N utility (see numberStyles.ts) */
+.cell--open span {
+  animation: var(--animate-pop-in);
+}
+
+/* Chording preview: neighbours we are about to open dip in */
+.cell--armed.cell--closed {
+  background: linear-gradient(160deg, #123531, #0d2b28);
+  box-shadow: 0 1px 3px #000 inset;
+  transform: translateY(0.5px);
+}
+
+/* Flags & questions */
+.cell--flag {
+  color: var(--color-amber);
+}
+.cell--flag .glyph {
+  animation: var(--animate-flag-plant);
+  filter: drop-shadow(0 2px 5px color-mix(in oklab, var(--color-amber) 45%, transparent));
+}
+.cell--question {
+  color: var(--color-amber-soft);
+}
+
+/* Long-press progress ring (mobile flagging). --press animates 0→1 over the
+   long-press threshold so the fill visibly races the timer. */
+@property --press {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+.cell--pressing::before {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  border-radius: 4px;
+  background: conic-gradient(from -90deg, var(--color-amber) calc(var(--press) * 1turn), transparent 0);
+  opacity: 0.9;
+  -webkit-mask: radial-gradient(circle, transparent 52%, #000 54%);
+  mask: radial-gradient(circle, transparent 52%, #000 54%);
+  pointer-events: none;
+  animation: press-fill var(--press-ms, 380ms) linear forwards;
+}
+@keyframes press-fill {
+  from {
+    --press: 0;
+  }
+  to {
+    --press: 1;
+  }
+}
+
+/* ---- terminal reveals ---- */
+.cell--mine {
+  background: radial-gradient(120% 120% at 30% 20%, #0f2320, var(--color-well));
+  color: var(--color-coral);
+}
+.cell--mine .glyph {
+  color: var(--color-coral);
+  animation: var(--animate-blast);
+  animation-delay: calc(var(--blast-order, 0) * 45ms);
+  filter: drop-shadow(0 0 6px color-mix(in oklab, var(--color-coral) 60%, transparent));
+}
+.cell--detonated {
+  background: radial-gradient(120% 120% at 50% 50%, var(--color-coral), var(--color-coral-deep) 70%);
+  color: #fff;
+  box-shadow:
+    0 0 0 1px var(--color-coral) inset,
+    0 0 22px -2px color-mix(in oklab, var(--color-coral) 80%, transparent);
+  animation: detonate 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.cell--detonated .glyph {
+  color: #fff;
+  filter: drop-shadow(0 0 6px #fff);
+}
+.cell--wrong-flag {
+  background: linear-gradient(160deg, #3a1a1f, #24121a);
+  color: var(--color-coral-soft);
+}
+.cell--wrong-flag .glyph {
+  color: var(--color-coral-soft);
+}
+
+/* Focus ring for keyboard navigation */
+.cell:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--color-abyss),
+    0 0 0 4px var(--color-scan),
+    0 0 16px -2px color-mix(in oklab, var(--color-scan) 70%, transparent);
+  z-index: 2;
+}
+
+/* Board-wide states */
+.board-surface[data-status="won"] {
+  animation: var(--animate-win-flash);
+}
+.board-surface[data-status="lost"] {
+  animation: board-shake 420ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+/* ------------------------------------------------------------------ *
+ *  Shockwave overlay for chain reveals (single element, no re-render)
+ * ------------------------------------------------------------------ */
+.shockwave {
+  position: absolute;
+  border-radius: var(--radius-pill);
+  border: 2px solid var(--color-scan);
+  translate: -50% -50%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  animation: var(--animate-shockwave);
+}
+
+/* ------------------------------------------------------------------ *
+ *  Custom utilities
+ * ------------------------------------------------------------------ */
+@utility tab-active {
+  color: var(--color-abyss);
+  background: linear-gradient(180deg, var(--color-amber-soft), var(--color-amber));
+  box-shadow: 0 0 18px -4px color-mix(in oklab, var(--color-amber) 70%, transparent);
+}
+
+@utility ghost-btn {
+  color: var(--color-ink-dim);
+  background: color-mix(in oklab, var(--color-panel) 60%, transparent);
+  border: 1px solid var(--color-panel-edge);
+}
+
+/* ------------------------------------------------------------------ *
+ *  Keyframes
+ * ------------------------------------------------------------------ */
+@keyframes radar-sweep {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes flag-plant {
+  0% {
+    opacity: 0;
+    transform: translateY(-40%) scale(0.4) rotate(-12deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0);
+  }
+}
+@keyframes shockwave {
+  from {
+    width: 12px;
+    height: 12px;
+    opacity: 0.85;
+    border-width: 3px;
+  }
+  to {
+    width: var(--shock-size, 340px);
+    height: var(--shock-size, 340px);
+    opacity: 0;
+    border-width: 1px;
+  }
+}
+@keyframes blast {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes detonate {
+  0% {
+    transform: scale(0.7);
+  }
+  40% {
+    transform: scale(1.15);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes board-shake {
+  10%,
+  90% {
+    transform: translateX(-1.5px);
+  }
+  20%,
+  80% {
+    transform: translateX(2.5px);
+  }
+  30%,
+  50%,
+  70% {
+    transform: translateX(-4px);
+  }
+  40%,
+  60% {
+    transform: translateX(4px);
+  }
+}
+@keyframes win-flash {
+  0% {
+    box-shadow:
+      0 0 0 1px var(--color-panel-edge) inset,
+      0 0 0 0 color-mix(in oklab, var(--color-scan) 60%, transparent) inset;
+  }
+  30% {
+    box-shadow:
+      0 0 0 2px var(--color-scan) inset,
+      0 0 60px -6px color-mix(in oklab, var(--color-scan) 70%, transparent) inset;
+  }
+  100% {
+    box-shadow:
+      0 0 0 1px var(--color-panel-edge) inset,
+      0 30px 70px -40px #000;
+  }
+}
+@keyframes pulse-soft {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ *  Respect reduced-motion: keep feedback, drop the theatrics.
+ * ------------------------------------------------------------------ */
+@media (prefers-reduced-motion: reduce) {
+  .console-fixed::after {
+    animation: none;
+    opacity: 0.18;
+  }
+  .cell,
+  .cell--open span,
+  .cell--flag .glyph,
+  .cell--mine .glyph,
+  .cell--detonated,
+  .board-surface,
+  .shockwave {
+    animation: none !important;
+    transition: none !important;
+  }
+  .shockwave {
+    display: none;
+  }
+}
